@@ -26,6 +26,7 @@ MODEL = "Practice Model"
 # CELL ********************
 
 import base64
+import re
 import time
 import requests
 import notebookutils
@@ -85,11 +86,20 @@ print("SQL analytics endpoint:", len(tables), "tables in sync")
 # CELL ********************
 
 model = item("semanticModels", MODEL)
-definition = call("POST", f"{FABRIC}/workspaces/{WS}/semanticModels/{model}/getDefinition?format=TMDL")
-expr = next(base64.b64decode(p["payload"]).decode() for p in definition["definition"]["parts"]
-            if p["path"].endswith("expressions.tmdl"))
-if endpoint["id"] not in expr:
-    raise RuntimeError(f"{MODEL} is not connected to lh_gold in this workspace. Run nb_setup once.")
+# A deployment or a Git sync can leave the model connected to another workspace's lh_gold. Same code as in nb_setup.
+url = f"{FABRIC}/workspaces/{WS}/semanticModels/{model}"
+definition = call("POST", url + "/getDefinition?format=TMDL")["definition"]
+for part in definition["parts"]:
+    if part["path"].endswith("expressions.tmdl"):
+        old = base64.b64decode(part["payload"]).decode()
+        new, n = re.subn(r'Sql\.Database\("[^"]*",\s*"[^"]*"\)',
+                         f'Sql.Database("{endpoint["connectionString"]}", "{endpoint["id"]}")', old)
+        if n != 1:
+            raise RuntimeError("expressions.tmdl doesn't look as expected, the model was not changed")
+        part["payload"] = base64.b64encode(new.encode()).decode()
+if new != old:
+    call("POST", url + "/updateDefinition", json={"definition": definition})
+    print(MODEL, "was connected to another lakehouse, now to lh_gold in this workspace")
 
 refreshes = f"https://api.powerbi.com/v1.0/myorg/groups/{WS}/datasets/{model}/refreshes"
 for attempt in range(6):
