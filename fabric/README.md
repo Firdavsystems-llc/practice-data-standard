@@ -7,7 +7,7 @@ Fabric items in the layout Fabric Git integration uses.
 |---|---|
 | `lh_bronze.Lakehouse`, `lh_silver.Lakehouse`, `lh_gold.Lakehouse` | the three layers (empty definitions; Fabric creates the storage) |
 | `pl_refresh.DataPipeline` | runs `nb_00` to `nb_04` in order and stops at the first failure |
-| `nb_setup.Notebook` | run once per workspace: makes the inbox, connects the model, loads the sample if asked |
+| `nb_setup.Notebook` | run in each workspace after an install or a deployment: makes the inbox, connects the model, loads the sample if asked |
 | `nb_00_land.Notebook` | moves a complete set of files from the inbox to landing |
 | `nb_01_bronze_to_silver.Notebook` | loads one extract into Silver |
 | `nb_02_validate.Notebook` | tests D1-D19, writes `dq_results`, stops on failure |
