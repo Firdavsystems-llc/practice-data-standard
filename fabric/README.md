@@ -1,7 +1,7 @@
 # fabric/
 
-Fabric items in the layout Fabric Git integration uses, so a workspace can
-sync this folder directly.
+Fabric items in the layout Fabric Git integration uses.
+`tools/install_in_fabric.ipynb` puts them in a workspace.
 
 | Item | What |
 |---|---|
