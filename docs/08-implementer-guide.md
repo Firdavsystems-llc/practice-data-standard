@@ -47,9 +47,9 @@ Read `02`, `03` and `04` before Phase 2. They're the contract.
 4. Create a repository the practice owns (Azure DevOps or GitHub, their
    account). Copy `fabric/` from here into it. Connect the Dev workspace to
    it with Fabric Git integration and sync. The notebooks, model and report
-   appear as items. Open `nb_01` and check that `lh_bronze` is attached as
-   its default lakehouse; attach it if not. It reads the landing folder
-   from there.
+   appear as items. Open `nb_01` and attach `lh_bronze` as its default
+   lakehouse. The sync doesn't do this for you, and `nb_01` fails without
+   it: the landing folder is read from there.
 5. Deployment pipeline: Dev to Test to Prod.
 
 ## 3. Entity map
