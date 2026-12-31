@@ -40,7 +40,7 @@ same things the same way, so their baselines can be compared.
 | `docs/07-assessment-baselines.md` | baselines B1-B4 and how each is measured |
 | `docs/08-implementer-guide.md` | step by step, plus known gaps |
 | `synthetic-data/` | seeded generator and a 12-month sample (PM export, accounting, flattened 837P/835) |
-| `fabric/` | three notebooks, three lakehouses, a Direct Lake semantic model (TMDL) and a reference report (PBIR) |
+| `fabric/` | a pipeline and its notebooks, three lakehouses, a Direct Lake semantic model (TMDL) and a reference report (PBIR) |
 | `tools/run_local.py` | runs the notebooks on your machine against the sample |
 
 ## Try it
@@ -52,15 +52,21 @@ python tools/run_local.py
 
 About ten seconds. It loads the sample into a local Bronze / Silver / Gold
 (Delta tables under `_local/`), runs the nineteen tests and builds the
-star schema the model reads. To deploy in a real tenant, follow
-`docs/08-implementer-guide.md`.
+star schema the model reads.
+
+To run it in Microsoft Fabric, report included: copy `fabric/` into a
+repository of your own, connect an empty workspace to it, run `nb_setup`
+with `LOAD_SAMPLE = True`, then run the pipeline `pl_refresh`. The details
+are in `docs/08-implementer-guide.md`, step 2.
 
 ## How it fits together
 
 ```
 PM/EHR export ─┐
-accounting ────┼─> lh_bronze ──nb_01──> lh_silver ──nb_02──> (tests pass?) ──nb_03──> lh_gold ──> semantic model ──> app
-X12 835/837 ───┘   files as received    conformed entities    D1..D19              star schema    Direct Lake        audiences
+accounting ────┴─> inbox ──nb_00──> lh_bronze ──nb_01──> lh_silver ──nb_02──> (tests pass?) ──nb_03──> lh_gold ──nb_04──> report
+                                    as received          conformed            D1..D19                  star schema        Direct Lake
+
+                   pl_refresh runs nb_00 to nb_04 and stops at the first failure
 ```
 
 Everything runs inside the practice's own Microsoft tenant.
@@ -91,13 +97,13 @@ Other pages: [volume and access](docs/img/report-02-volume-and-access.png) ·
 
 ## Status
 
-Version 1.0. The documents are complete; the reference kit has gaps that
-are listed at the end of `docs/08` (no pipeline definition, no RLS roles
-yet, full reload rather than incremental). The report is for reference.
+Version 1.1. The documents are complete; the reference kit has gaps that
+are listed at the end of `docs/08` (no connection to a source system,
+no RLS roles yet, full reload rather than incremental). The report is for reference.
 
 ## Citing
 
-See `CITATION.cff`, or cite the archived release: Erkinov, F. (2026). *Practice Data Platform Standard, Open Edition* (v1.0.1). Firdavsystems LLC. https://doi.org/10.5281/zenodo.23458670
+See `CITATION.cff`, or cite the archived release: Erkinov, F. (2026). *Practice Data Platform Standard, Open Edition* (v1.1.0). Firdavsystems LLC. https://doi.org/10.5281/zenodo.23458670
 
 ## License
 
