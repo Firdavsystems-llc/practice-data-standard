@@ -40,6 +40,7 @@ import functools
 import re
 import shutil
 import zoneinfo
+from concurrent.futures import ThreadPoolExecutor
 from deltalake import DeltaTable
 from deltalake.exceptions import TableNotFoundError
 
@@ -115,10 +116,16 @@ def copy(src, dst):
 
 def remove(path):
     if LOCAL_ROOT:
-        os.remove(path)
+        shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
     else:
         import notebookutils
-        notebookutils.fs.rm(path)
+        notebookutils.fs.rm(path, True)
+
+
+def each(function, jobs):
+    """Run a file operation on many files at once. The first error is raised."""
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda job: function(*job), jobs))
 
 # CELL ********************
 
@@ -202,16 +209,15 @@ else:
 
     n = sum(1 for e in extracts if e[:10] == date)
     EXTRACT = date if n == 0 else f"{date}_{n + 1:02d}"
-    for f, path in files.items():
-        copy(f"{INBOX}/{path}", f"{LANDING}/{EXTRACT}/{f}")
-    for f, source in taken.items():
-        copy(f"{LANDING}/{source}/{f}", f"{LANDING}/{EXTRACT}/{f}")
+    each(copy, [(f"{INBOX}/{path}", f"{LANDING}/{EXTRACT}/{f}") for f, path in files.items()]
+         + [(f"{LANDING}/{source}/{f}", f"{LANDING}/{EXTRACT}/{f}") for f, source in taken.items()])
     arrived = set(walk(f"{LANDING}/{EXTRACT}"))
     if arrived != set(files) | set(taken):
         raise RuntimeError("Copy to landing is incomplete, the inbox was not cleared: "
                            + ", ".join(sorted((set(files) | set(taken)) - arrived)))
-    for path in files.values():
-        remove(f"{INBOX}/{path}")
+    each(remove, [(f"{INBOX}/{path}",) for path in files.values()])
+    if key and not walk(f"{INBOX}/{key}"):
+        remove(f"{INBOX}/{key}")
     print(f"landed {len(files)} file(s) as {EXTRACT}")
     if taken:
         print(f"taken from {last}:", ", ".join(sorted(taken)))
