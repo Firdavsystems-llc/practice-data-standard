@@ -6,11 +6,6 @@
 # META   "kernel_info": {
 # META     "name": "jupyter",
 # META     "jupyter_kernel_name": "python3.11"
-# META   },
-# META   "dependencies": {
-# META     "lakehouse": {
-# META       "default_lakehouse_name": "lh_silver"
-# META     }
 # META   }
 # META }
 
@@ -31,21 +26,48 @@
 
 import os
 
-WORKSPACE = ""
 LOCAL_ROOT = os.environ.get("PDS_LOCAL_ROOT", "")
 EXTRACT_DATE = ""       # yyyy-mm-dd; empty = taken from load_stats
 
 # CELL ********************
 
 import datetime as dt
+import functools
 import pandas as pd
 from deltalake import DeltaTable, write_deltalake
+from deltalake.exceptions import TableNotFoundError
 
 
 def lake(layer):
+    """Root of a lakehouse. In Fabric: found by name in the workspace the notebook runs in."""
     if LOCAL_ROOT:
         return f"{LOCAL_ROOT}/{layer}"
-    return f"abfss://{WORKSPACE}@onelake.dfs.fabric.microsoft.com/lh_{layer}.Lakehouse"
+    return f"abfss://{workspace_id()}@onelake.dfs.fabric.microsoft.com/{lakehouses()['lh_' + layer]['id']}"
+
+
+def workspace_id():
+    import notebookutils
+    return notebookutils.runtime.context["currentWorkspaceId"]
+
+
+@functools.lru_cache
+def lakehouses():
+    import notebookutils
+    import requests
+    r = requests.get(f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id()}/lakehouses",
+                     headers={"Authorization": "Bearer " + notebookutils.credentials.getToken("pbi")}, timeout=60)
+    r.raise_for_status()
+    found = {x["displayName"]: x for x in r.json()["value"]}
+    lacking = {"lh_bronze", "lh_silver", "lh_gold"} - set(found)
+    if lacking:
+        raise RuntimeError("Lakehouse not in this workspace: " + ", ".join(sorted(lacking)))
+    return found
+
+
+def table_path(layer, name):
+    """Tables/<name>, or Tables/<default schema>/<name> if the lakehouse was created with schemas."""
+    schema = None if LOCAL_ROOT else lakehouses()["lh_" + layer]["properties"].get("defaultSchema")
+    return f"{lake(layer)}/Tables/{schema + '/' if schema else ''}{name}"
 
 
 def storage():
@@ -56,14 +78,14 @@ def storage():
 
 
 def write_table(df, layer, name, mode="overwrite"):
-    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode=mode, schema_mode="overwrite" if mode == "overwrite" else None,
+    write_deltalake(table_path(layer, name), df, mode=mode, schema_mode="overwrite" if mode == "overwrite" else None,
                     storage_options=storage())
 
 
 def read_table(layer, name):
     try:
-        return DeltaTable(f"{lake(layer)}/Tables/{name}", storage_options=storage()).to_pandas()
-    except Exception:
+        return DeltaTable(table_path(layer, name), storage_options=storage()).to_pandas()
+    except TableNotFoundError:
         return None
 
 # CELL ********************
@@ -79,7 +101,8 @@ run_id = stats["run_id"].iloc[0]
 if not EXTRACT_DATE:
     EXTRACT_DATE = run_id[:10]
 asof = dt.date.fromisoformat(EXTRACT_DATE)
-has_books = S["expense_transaction"] is not None
+# the books are optional; if they didn't come with this extract, Silver still holds the previous ones
+has_books = bool(stats.loc[stats["entity"] == "expense_transaction", "arrived"].any())
 
 results, exceptions = [], {}
 
