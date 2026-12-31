@@ -7,12 +7,17 @@ built from the sample are the same as in 1.0.0, except the age band fix below.
 
 - D1: an extract counts as already loaded only if a run on it passed.
   Before, any rerun after a stop failed D1.
+- `nb_01`, `nb_02`: the second run in a Fabric workspace no longer fails.
+  The load log and `dq_results` are appended to instead of being read back
+  and merged, which broke on the pandas version Fabric ships.
 - D4: blank keys are caught. Before, only nulls were, and a blank cell in a
   CSV loads as empty text. Line keys and the claim's encounter are checked too.
 - D1, D3: a missing or empty file, or a missing column, is now reported as a
   stop. Before, some of these ended in a Python error.
 - Gold: with pandas 3, a patient whose age is out of range got an empty age
   band instead of `Unknown`.
+- Report: denial write-offs were labelled "Revenue at risk" on the Denials
+  page, and the cover described an earlier version of the report.
 - Guide (08): lakehouse schemas, attaching `lh_bronze` to `nb_01`, and how to
   rerun after a stop.
 
