@@ -12,7 +12,8 @@ the sample are the same as in 1.0.1.
   first failure.
 - `nb_00_land`: files are dropped in an inbox and moved to landing once the
   set is complete. One corrected file is enough to repair an extract.
-- `nb_04_refresh_model`: the report shows the new load when the run ends.
+- `nb_04_refresh_model`: the report shows the new load when the run ends. It
+  also reconnects the model if a deployment left it on another workspace.
 - `nb_setup`: connects the model to `lh_gold` and can load the sample.
 - The notebooks find their own workspace and lakehouses, with or without
   lakehouse schemas. `WORKSPACE` is gone, and no lakehouse has to be attached.
