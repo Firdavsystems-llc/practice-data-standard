@@ -6,11 +6,6 @@
 # META   "kernel_info": {
 # META     "name": "jupyter",
 # META     "jupyter_kernel_name": "python3.11"
-# META   },
-# META   "dependencies": {
-# META     "lakehouse": {
-# META       "default_lakehouse_name": "lh_gold"
-# META     }
 # META   }
 # META }
 
@@ -22,29 +17,56 @@
 # need (payment status, A/R bucket, lead time, new patient, ...) is computed here, so the model has no
 # calculated columns and no Power Query.
 # 
-# Only runs after 02 passed. Definitions follow `docs/03-measure-catalogue.md`; where this notebook makes a
+# Refuses to run unless 02 passed on the current load. Definitions follow `docs/03-measure-catalogue.md`; where this notebook makes a
 # choice the catalogue leaves open, the comment says so.
 
 # PARAMETERS CELL ********************
 
 import os
 
-WORKSPACE = ""
 LOCAL_ROOT = os.environ.get("PDS_LOCAL_ROOT", "")
 EXTRACT_DATE = ""
 
 # CELL ********************
 
 import datetime as dt
+import functools
 import numpy as np
 import pandas as pd
 from deltalake import DeltaTable, write_deltalake
+from deltalake.exceptions import TableNotFoundError
 
 
 def lake(layer):
+    """Root of a lakehouse. In Fabric: found by name in the workspace the notebook runs in."""
     if LOCAL_ROOT:
         return f"{LOCAL_ROOT}/{layer}"
-    return f"abfss://{WORKSPACE}@onelake.dfs.fabric.microsoft.com/lh_{layer}.Lakehouse"
+    return f"abfss://{workspace_id()}@onelake.dfs.fabric.microsoft.com/{lakehouses()['lh_' + layer]['id']}"
+
+
+def workspace_id():
+    import notebookutils
+    return notebookutils.runtime.context["currentWorkspaceId"]
+
+
+@functools.lru_cache
+def lakehouses():
+    import notebookutils
+    import requests
+    r = requests.get(f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id()}/lakehouses",
+                     headers={"Authorization": "Bearer " + notebookutils.credentials.getToken("pbi")}, timeout=60)
+    r.raise_for_status()
+    found = {x["displayName"]: x for x in r.json()["value"]}
+    lacking = {"lh_bronze", "lh_silver", "lh_gold"} - set(found)
+    if lacking:
+        raise RuntimeError("Lakehouse not in this workspace: " + ", ".join(sorted(lacking)))
+    return found
+
+
+def table_path(layer, name):
+    """Tables/<name>, or Tables/<default schema>/<name> if the lakehouse was created with schemas."""
+    schema = None if LOCAL_ROOT else lakehouses()["lh_" + layer]["properties"].get("defaultSchema")
+    return f"{lake(layer)}/Tables/{schema + '/' if schema else ''}{name}"
 
 
 def storage():
@@ -56,13 +78,13 @@ def storage():
 
 def read_table(layer, name):
     try:
-        return DeltaTable(f"{lake(layer)}/Tables/{name}", storage_options=storage()).to_pandas()
-    except Exception:
+        return DeltaTable(table_path(layer, name), storage_options=storage()).to_pandas()
+    except TableNotFoundError:
         return None
 
 
 def write_table(df, name):
-    write_deltalake(f"{lake('gold')}/Tables/{name}", df.reset_index(drop=True), mode="overwrite",
+    write_deltalake(table_path("gold", name), df.reset_index(drop=True), mode="overwrite",
                     schema_mode="overwrite", storage_options=storage())
     print(f"{name:<22} {len(df):>8,} rows")
 
@@ -72,8 +94,17 @@ S = {n: read_table("silver", n) for n in [
     "load_stats", "patient", "provider", "location", "appointment", "encounter", "claim", "claim_line", "payment",
     "adjustment", "payer", "payer_plan", "referral", "procedure_reference", "dx_reference",
     "expense_transaction", "gl_account", "class_service_line_map"]}
+# Gold is built only from a load that nb_02 has passed, also when this notebook is run by hand.
+run_id = S["load_stats"]["run_id"].iloc[0]
+dq = read_table("silver", "dq_results")
+mine = dq[dq["run_id"] == run_id] if dq is not None else None
+if mine is None or mine.empty:
+    raise RuntimeError(f"Gold not refreshed: load {run_id} has not been validated. Run nb_02 first.")
+if (mine["outcome"] == "stop").any():
+    raise RuntimeError(f"Gold not refreshed: load {run_id} failed "
+                       + ", ".join(sorted(mine.loc[mine["outcome"] == "stop", "test_id"].unique())))
 if not EXTRACT_DATE:
-    EXTRACT_DATE = S["load_stats"]["run_id"].iloc[0][:10]
+    EXTRACT_DATE = run_id[:10]
 ASOF = pd.Timestamp(EXTRACT_DATE)
 
 enc, clm, cl = S["encounter"].copy(), S["claim"].copy(), S["claim_line"].copy()
@@ -322,7 +353,7 @@ fact_payment = fp[["payment_id", "line_id", "plan_id", "location_id", "rendering
 # CELL ********************
 
 # ---- financial (only with the books)
-if S["expense_transaction"] is not None:
+if S["load_stats"].loc[S["load_stats"]["entity"] == "expense_transaction", "arrived"].any():
     x = S["expense_transaction"].merge(S["class_service_line_map"], on="class_name", how="left") \
         .merge(S["gl_account"], left_on="gl_account", right_on="account", how="left")
     x["service_line"] = np.where(x["shared"].fillna(False), "Shared", x["service_line"])

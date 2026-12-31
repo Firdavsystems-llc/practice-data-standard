@@ -1,4 +1,4 @@
-"""Run the three Fabric notebooks on your own machine, against the synthetic sample.
+"""Run the Fabric notebooks on your own machine, against the synthetic sample.
 
     pip install -r tools/requirements.txt
     python tools/run_local.py                 # uses synthetic-data/sample, writes to ./_local
@@ -15,7 +15,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-NOTEBOOKS = ["nb_01_bronze_to_silver", "nb_02_validate", "nb_03_build_gold"]
+NOTEBOOKS = ["nb_00_land", "nb_01_bronze_to_silver", "nb_02_validate", "nb_03_build_gold"]
 
 
 def main():
@@ -28,10 +28,10 @@ def main():
 
     if not a.keep and os.path.exists(a.root):
         shutil.rmtree(a.root)
-    landing = os.path.join(a.root, "bronze", "Files", "landing", a.extract)
-    if not os.path.exists(landing):
+    if not os.path.exists(os.path.join(a.root, "bronze")):
         # the x12 folder is an example of the format, not an input to the PM path
-        shutil.copytree(a.sample, landing, ignore=shutil.ignore_patterns("x12"))
+        shutil.copytree(a.sample, os.path.join(a.root, "bronze", "Files", "inbox", a.extract),
+                        ignore=shutil.ignore_patterns("x12"))
     os.environ["PDS_LOCAL_ROOT"] = a.root.replace("\\", "/")
 
     for nb in NOTEBOOKS:

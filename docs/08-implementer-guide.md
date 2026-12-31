@@ -4,7 +4,7 @@ Step by step, for someone who has never talked to us. You should know
 Fabric and Power BI reasonably well. You don't need to know this
 repository.
 
-Draft for 1.0. Some steps are thinner than they should be; they're marked.
+Some steps are thinner than they should be; they're marked.
 
 ## 0. Before you touch the practice
 
@@ -39,18 +39,35 @@ Read `02`, `03` and `04` before Phase 2. They're the contract.
 1. Fabric capacity in the practice's subscription. Start with a trial or
    the smallest SKU.
 2. Three workspaces: `<Practice> - Dev`, `<Practice> - Test`, `<Practice> - Prod`.
-3. Dev needs three lakehouses named exactly `lh_bronze`, `lh_silver`,
-   `lh_gold`. The notebooks expect those names. They are in `fabric/`, so
-   the sync in step 4 creates them. If you create them by hand instead,
-   clear the *Lakehouse schemas* box, which is ticked by default: the
-   notebooks write to `Tables/<name>`, not `Tables/dbo/<name>`.
-4. Create a repository the practice owns (Azure DevOps or GitHub, their
-   account). Copy `fabric/` from here into it. Connect the Dev workspace to
-   it with Fabric Git integration and sync. The notebooks, model and report
-   appear as items. Open `nb_01` and attach `lh_bronze` as its default
-   lakehouse. The sync doesn't do this for you, and `nb_01` fails without
-   it: the landing folder is read from there.
-5. Deployment pipeline: Dev to Test to Prod.
+3. Download [`install_in_fabric.ipynb`](https://github.com/Firdavsystems-llc/practice-data-standard/releases/latest/download/install_in_fabric.ipynb),
+   import it into the empty Dev workspace (Import > Notebook > From this
+   computer) and run all of it. It creates
+   three lakehouses, the notebooks, the pipeline, the model and the report,
+   and runs `nb_setup`, which makes the inbox and connects the model to
+   `lh_gold`.
+4. Connect Dev to a repository the practice owns (Azure DevOps or GitHub,
+   their account; Workspace settings > Git integration) and commit. That is
+   the version history. If GitHub is greyed out, a Fabric administrator has
+   to allow it for the tenant first.
+5. Deployment pipeline: Dev to Test to Prod. Run `nb_setup` in the target
+   workspace after **every** deployment that includes the model. A
+   deployment leaves the model connected to the workspace it came from, so
+   until then the Prod report shows Dev data. (`pl_refresh` corrects it
+   too, but only with the next load.)
+
+*Without internet access from Fabric*, step 3 can't download the kit. Copy
+`fabric/` into the repository instead, connect the empty workspace to it,
+sync, and run `nb_setup`. Commit the model change it makes, or the next
+sync undoes it.
+
+There is nothing to type in and nothing to attach. The notebooks find the
+workspace they run in and the three lakehouses by name, so don't rename
+those.
+
+**Try it before there is any real data.** Set `LOAD_SAMPLE = True` at the
+top of the install notebook, run it, then run `pl_refresh`. After a few minutes
+the report shows the invented practice. Delete the workspace afterwards, or
+empty the lakehouses, before real files go in.
 
 ## 3. Entity map
 
@@ -62,7 +79,8 @@ Then either:
 - (simple) add a small conformance step at the top of `nb_01` that renames
   and reshapes the vendor's columns into the `02` layout, or
 - (cleaner) write one small notebook per vendor file that produces the
-  `02` layout into a staging folder, and leave `nb_01` as it is.
+  `02` layout into the inbox, and leave `nb_01` as it is. Put it at the
+  front of `pl_refresh`.
 
 Things that will be different from the sample: payments and adjustments
 come in one transaction table with a type column; denials are a status on
@@ -72,47 +90,56 @@ the tests.
 
 ## 4. Load and test
 
-1. Land one extract in `lh_bronze/Files/landing/<yyyy-mm-dd>/`, same
-   folder layout as `synthetic-data/sample` (`pm/`, `reference/`, and
-   `accounting/` if in scope).
-2. Set `WORKSPACE` in the parameter cell of each notebook (or pass it from
-   the pipeline).
-3. Run `nb_01`, `nb_02`, `nb_03` in order. Expect D9 and D15 to fail the
-   first time. That's normal; it's what Phase 5 is for.
-4. Fix the map, not the thresholds. If you have to loosen a threshold,
+1. Get one extract into `lh_bronze/Files/inbox/`. Use the file names of
+   `synthetic-data/sample`; subfolders don't matter. Files dropped straight
+   into the inbox are filed under today's date, files in
+   `inbox/<yyyy-mm-dd>/` under that date.
+2. Run `pl_refresh`. It lands the files (`nb_00`), loads Silver (`nb_01`),
+   runs the tests (`nb_02`), builds Gold (`nb_03`) and refreshes the model
+   (`nb_04`). It stops at the first failure and the message says why.
+   Expect D9 and D15 to fail the first time. That's normal; it's what
+   Phase 5 is for.
+3. Fix the map, not the thresholds. If you have to loosen a threshold,
    write down why in the design note.
-5. Run the three notebooks again on the same extract. D1 only counts an
-   extract as already loaded once a run on it has passed, so a rerun after
-   a stop is fine. If `nb_02` passed and only `nb_03` failed, rerun `nb_03`
-   alone.
+4. Run `pl_refresh` again:
+   - you changed a notebook: just run it. With an empty inbox the last
+     extract is run again, as long as it hasn't passed.
+   - you have a corrected file: put that one file in
+     `inbox/<date of the extract>/` first. The other files are taken from
+     the extract that stopped. Landed files are never changed; the repaired
+     set lands next to it as `<date>_02`.
+5. Schedule `pl_refresh` after the vendor's export time.
 
-*Pipeline:* 1.0 doesn't include a pipeline definition. Make a Data
-Pipeline with three Notebook activities in sequence, on success, plus
-whatever copy activity gets the files into landing. Schedule it after the
-vendor's export time. (TODO for 1.1: ship the pipeline JSON.)
+*Getting files into the inbox.* How depends on the vendor, so it isn't in
+the pipeline: a Copy activity from SFTP or SharePoint at the front of
+`pl_refresh`, the vendor writing to OneLake, or someone uploading by hand.
+Nothing is moved until every required file is there, so a half-finished
+transfer does no harm. The next run picks it up.
+
+*If only the last steps failed* (`nb_03` or `nb_04`, a timeout for
+example), use *Rerun from failed activity* in the pipeline's run history.
 
 ## 5. Semantic model
 
-`fabric/Practice Model.SemanticModel` is Direct Lake over `lh_gold`. Before
-it will open:
+`fabric/Practice Model.SemanticModel` is Direct Lake over `lh_gold`.
 
-1. In `definition/expressions.tmdl`, replace the two placeholders with your
-   `lh_gold` SQL analytics endpoint and its ID (Lakehouse > SQL analytics
-   endpoint > settings).
-2. Sync. Open the model in the service, check every table shows rows.
-3. Add RLS and OLS roles for the practice's audiences. **Not included in
-   1.0** (see `06`). At least: providers see their own rows in productivity
+1. `nb_setup` connects it. To do that by hand, replace the two placeholders
+   in `definition/expressions.tmdl` with the `lh_gold` SQL analytics
+   endpoint and its ID (Lakehouse > SQL analytics endpoint > settings).
+2. Open the model in the service, check every table shows rows.
+3. Add RLS and OLS roles for the practice's audiences. **Not included
+   yet** (see `06`). At least: providers see their own rows in productivity
    views; billing sees everything financial; front desk sees scheduling only.
 4. The model has no calculated columns and no Power Query. If you find
    yourself wanting one, it belongs in `nb_03`.
 
 ## 6. Report
 
-`fabric/Practice Overview.Report` is a reference report: eight pages
-(overview, volume, scheduling, revenue, payers, collections and A/R,
+`fabric/Practice Overview.Report` is a reference report: a cover and seven
+pages (overview, volume, scheduling, revenue, payers, collections and A/R,
 denials). It's there to show the measures in use and give you a starting
 layout. Expect to cut it down per audience. Most practices want three or
-four pages, not eight.
+four pages, not seven.
 
 ## 7. Go live and hand over
 
@@ -120,9 +147,11 @@ Follow `05`: reconcile with the administrator, capture baselines (`07`),
 publish the app by audience, train by role, run the four handover tasks
 with the administrator doing them, not you.
 
-## Known gaps in 1.0
+## Known gaps in 1.1
 
-- No pipeline definition (step 4).
+- No connection to a source system. Files have to reach the inbox (step 4).
+- No alert when a run fails. Add an e-mail or Teams activity to
+  `pl_refresh`; it needs a connection of the practice's own.
 - No RLS/OLS roles in the model (step 5).
 - Silver is a full overwrite per extract; incremental merge is described in
   `05` but not implemented.

@@ -40,27 +40,60 @@ same things the same way, so their baselines can be compared.
 | `docs/07-assessment-baselines.md` | baselines B1-B4 and how each is measured |
 | `docs/08-implementer-guide.md` | step by step, plus known gaps |
 | `synthetic-data/` | seeded generator and a 12-month sample (PM export, accounting, flattened 837P/835) |
-| `fabric/` | three notebooks, three lakehouses, a Direct Lake semantic model (TMDL) and a reference report (PBIR) |
+| `fabric/` | a pipeline and its notebooks, three lakehouses, a Direct Lake semantic model (TMDL) and a reference report (PBIR) |
 | `tools/run_local.py` | runs the notebooks on your machine against the sample |
+| `tools/install_in_fabric.ipynb` | installs the kit in a Fabric workspace |
 
-## Try it
+## Install in Microsoft Fabric
+
+You need an empty workspace on a Fabric capacity (a trial is enough) and
+the Admin or Member role in it.
+
+1. Download [`install_in_fabric.ipynb`](https://github.com/Firdavsystems-llc/practice-data-standard/releases/latest/download/install_in_fabric.ipynb).
+2. In the workspace: **Import > Notebook > From this computer**.
+3. Open the notebook. To see the kit working on the invented practice, set
+   `LOAD_SAMPLE = True` at the top. Leave it `False` for real data.
+4. **Run all.** It creates the lakehouses, notebooks, pipeline, model and
+   report.
+5. Run the pipeline `pl_refresh`, then open the report `Practice Overview`.
+
+About ten minutes, most of it waiting. There are no IDs or connections to
+fill in.
+
+**With your own files:** put them in `lh_bronze/Files/inbox`, named as in
+`synthetic-data/sample`, and run `pl_refresh`. Nothing moves until the set
+is complete. If a test fails, the run stops and says why.
+
+**To upgrade** an existing install, set `VERSION` in the notebook to the new
+release and run it again. Your data stays; changes you made to the kit's own
+notebooks, pipeline, model and report are overwritten.
+
+Dev, Test and Prod workspaces, version history, mapping a vendor's export and
+going live are in the [implementer guide](docs/08-implementer-guide.md).
+
+## Try it on your own machine
+
+No Fabric needed, only Python:
 
 ```
+git clone https://github.com/Firdavsystems-llc/practice-data-standard
+cd practice-data-standard
 pip install -r tools/requirements.txt
 python tools/run_local.py
 ```
 
 About ten seconds. It loads the sample into a local Bronze / Silver / Gold
 (Delta tables under `_local/`), runs the nineteen tests and builds the
-star schema the model reads. To deploy in a real tenant, follow
-`docs/08-implementer-guide.md`.
+star schema the model reads. The report needs Fabric.
 
 ## How it fits together
 
 ```
 PM/EHR export ─┐
-accounting ────┼─> lh_bronze ──nb_01──> lh_silver ──nb_02──> (tests pass?) ──nb_03──> lh_gold ──> semantic model ──> app
-X12 835/837 ───┘   files as received    conformed entities    D1..D19              star schema    Direct Lake        audiences
+accounting ────┴─> inbox ──nb_00──> lh_bronze ──nb_01──> lh_silver ──nb_02──> (tests pass?) ──nb_03──> lh_gold ──nb_04──> report
+                                    as received          conformed            D1..D19                  star schema        Direct Lake
+
+                   pl_refresh runs nb_00 to nb_04 and stops at the first failure
 ```
 
 Everything runs inside the practice's own Microsoft tenant.
@@ -91,13 +124,13 @@ Other pages: [volume and access](docs/img/report-02-volume-and-access.png) ·
 
 ## Status
 
-Version 1.0. The documents are complete; the reference kit has gaps that
-are listed at the end of `docs/08` (no pipeline definition, no RLS roles
-yet, full reload rather than incremental). The report is for reference.
+Version 1.1. The documents are complete; the reference kit has gaps that
+are listed at the end of `docs/08` (no connection to a source system,
+no RLS roles yet, full reload rather than incremental). The report is for reference.
 
 ## Citing
 
-See `CITATION.cff`, or cite the archived release: Erkinov, F. (2026). *Practice Data Platform Standard, Open Edition* (v1.0.1). Firdavsystems LLC. https://doi.org/10.5281/zenodo.23458670
+See `CITATION.cff`, or cite the archived release: Erkinov, F. (2026). *Practice Data Platform Standard, Open Edition* (v1.1.0). Firdavsystems LLC. https://doi.org/10.5281/zenodo.23458670
 
 ## License
 
