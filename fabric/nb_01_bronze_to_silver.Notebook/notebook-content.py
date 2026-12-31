@@ -85,12 +85,23 @@ def extract_folder(extract):
     if LOCAL_ROOT:
         return f"{LOCAL_ROOT}/bronze/Files/landing/{extract}"
     import notebookutils
+    import requests
     here = f"/tmp/pds/{extract}"
     shutil.rmtree(here, ignore_errors=True)
-    os.makedirs(here)
+    root = f"{workspace_id()}/{lakehouses()['lh_bronze']['id']}/Files/landing/{extract}"
     for folder in notebookutils.fs.ls(f"{lake('bronze')}/Files/landing/{extract}"):
-        if folder.isDir:
-            notebookutils.fs.cp(folder.path, f"file:{here}/{folder.name}", True)
+        if not folder.isDir:
+            continue
+        os.makedirs(f"{here}/{folder.name}")
+        for file in notebookutils.fs.ls(folder.path):
+            r = requests.get(f"https://onelake.dfs.fabric.microsoft.com/{root}/{folder.name}/{file.name}",
+                             headers={"Authorization": "Bearer " + notebookutils.credentials.getToken("storage")},
+                             timeout=600)
+            r.raise_for_status()
+            if len(r.content) != file.size:
+                raise RuntimeError(f"{folder.name}/{file.name}: read {len(r.content)} of {file.size} bytes")
+            with open(f"{here}/{folder.name}/{file.name}", "wb") as f:
+                f.write(r.content)
     return here
 
 
