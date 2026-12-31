@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Riverbend Family Health is a fictional primary care practice with 12 clinicians across three sites. Every patient, clinician, payer, amount and identifier in this report is synthetic.",
+                    "value": "Riverbend Family Health is a fictional primary care practice with two sites. Every patient, clinician, payer, amount and identifier in this report is synthetic.",
                     "textStyle": {
                       "fontSize": "12pt",
                       "color": "#252423",
@@ -43,7 +43,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "This document is a static capture of an interactive Power BI report. In the live report, slicers, cross-highlighting, drill-through pages and tooltips respond to the reader.",
+                    "value": "Use the slicers at the top of each page to filter by month, site, payer and clinician.",
                     "textStyle": {
                       "fontSize": "12pt",
                       "color": "#252423",
@@ -108,7 +108,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Pages: Executive Overview, Volume & Access, Scheduling, Revenue, Payers, Collections & A/R, Denials, Patient Responsibility, Providers, Patients & Community, How to Use, and the Payer and Clinician profile drill-through pages.",
+                    "value": "Pages: Executive Overview, Volume & Access, Scheduling, Revenue, Payers, Collections & A/R, Denials.",
                     "textStyle": {
                       "fontSize": "10pt",
                       "color": "#605E5C",
