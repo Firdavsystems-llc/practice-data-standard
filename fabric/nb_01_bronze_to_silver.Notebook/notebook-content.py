@@ -61,9 +61,9 @@ def files_root():
     return f"{LOCAL_ROOT}/bronze/Files" if LOCAL_ROOT else "/lakehouse/default/Files"
 
 
-def write_table(df, layer, name):
-    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode="overwrite", schema_mode="overwrite",
-                    storage_options=storage())
+def write_table(df, layer, name, mode="overwrite"):
+    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode=mode,
+                    schema_mode="overwrite" if mode == "overwrite" else None, storage_options=storage())
 
 
 def read_table(layer, name):
@@ -249,7 +249,6 @@ for entity, df in tables.items():
 write_table(pd.DataFrame(stats), "silver", "load_stats")
 
 log = pd.DataFrame(log_rows, columns=["run_id", "extract", "file", "file_hash", "rows", "loaded_at"])
-if old_log is not None:
-    log = pd.concat([old_log, log], ignore_index=True)
-write_table(log, "bronze", "load_log")
+if len(log):
+    write_table(log, "bronze", "load_log", mode="append")
 print("silver written:", len(tables), "tables")
