@@ -39,8 +39,9 @@ Read `02`, `03` and `04` before Phase 2. They're the contract.
 1. Fabric capacity in the practice's subscription. Start with a trial or
    the smallest SKU.
 2. Three workspaces: `<Practice> - Dev`, `<Practice> - Test`, `<Practice> - Prod`.
-3. Import `tools/install_in_fabric.ipynb` into the empty Dev workspace
-   (Import > Notebook > From this computer) and run all of it. It creates
+3. Download [`install_in_fabric.ipynb`](https://github.com/Firdavsystems-llc/practice-data-standard/releases/latest/download/install_in_fabric.ipynb),
+   import it into the empty Dev workspace (Import > Notebook > From this
+   computer) and run all of it. It creates
    three lakehouses, the notebooks, the pipeline, the model and the report,
    and runs `nb_setup`, which makes the inbox and connects the model to
    `lh_gold`.
@@ -148,8 +149,6 @@ with the administrator doing them, not you.
 
 ## Known gaps in 1.1
 
-- The Git steps in step 2 have not been tested with this version. The install
-  notebook and the deployment pipeline have.
 - No connection to a source system. Files have to reach the inbox (step 4).
 - No alert when a run fails. Add an e-mail or Teams activity to
   `pl_refresh`; it needs a connection of the practice's own.
