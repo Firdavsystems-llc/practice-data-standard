@@ -6,11 +6,6 @@
 # META   "kernel_info": {
 # META     "name": "jupyter",
 # META     "jupyter_kernel_name": "python3.11"
-# META   },
-# META   "dependencies": {
-# META     "lakehouse": {
-# META       "default_lakehouse_name": "lh_bronze"
-# META     }
 # META   }
 # META }
 
@@ -32,21 +27,49 @@
 import os
 
 EXTRACT = ""            # landing folder name, e.g. "2026-07-15". Empty = latest
-WORKSPACE = ""          # Fabric workspace name, only needed for the silver / gold paths
 LOCAL_ROOT = os.environ.get("PDS_LOCAL_ROOT", "")   # tools/run_local.py sets this; leave empty in Fabric
 
 # CELL ********************
 
 import hashlib
+import shutil
 import datetime as dt
+import functools
 import pandas as pd
 from deltalake import DeltaTable, write_deltalake
+from deltalake.exceptions import TableNotFoundError
 
 
 def lake(layer):
+    """Root of a lakehouse. In Fabric: found by name in the workspace the notebook runs in."""
     if LOCAL_ROOT:
         return f"{LOCAL_ROOT}/{layer}"
-    return f"abfss://{WORKSPACE}@onelake.dfs.fabric.microsoft.com/lh_{layer}.Lakehouse"
+    return f"abfss://{workspace_id()}@onelake.dfs.fabric.microsoft.com/{lakehouses()['lh_' + layer]['id']}"
+
+
+def workspace_id():
+    import notebookutils
+    return notebookutils.runtime.context["currentWorkspaceId"]
+
+
+@functools.lru_cache
+def lakehouses():
+    import notebookutils
+    import requests
+    r = requests.get(f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id()}/lakehouses",
+                     headers={"Authorization": "Bearer " + notebookutils.credentials.getToken("pbi")}, timeout=60)
+    r.raise_for_status()
+    found = {x["displayName"]: x for x in r.json()["value"]}
+    lacking = {"lh_bronze", "lh_silver", "lh_gold"} - set(found)
+    if lacking:
+        raise RuntimeError("Lakehouse not in this workspace: " + ", ".join(sorted(lacking)))
+    return found
+
+
+def table_path(layer, name):
+    """Tables/<name>, or Tables/<default schema>/<name> if the lakehouse was created with schemas."""
+    schema = None if LOCAL_ROOT else lakehouses()["lh_" + layer]["properties"].get("defaultSchema")
+    return f"{lake(layer)}/Tables/{schema + '/' if schema else ''}{name}"
 
 
 def storage():
@@ -56,29 +79,46 @@ def storage():
     return {"bearer_token": notebookutils.credentials.getToken("storage"), "use_fabric_endpoint": "true"}
 
 
-def files_root():
-    # the default lakehouse (lh_bronze) is mounted here in Fabric
-    return f"{LOCAL_ROOT}/bronze/Files" if LOCAL_ROOT else "/lakehouse/default/Files"
+def extract_folder(extract):
+    """Local folder holding one landed extract. In Fabric the files are copied from OneLake first, so the
+    notebook needs no lakehouse attached to it."""
+    if LOCAL_ROOT:
+        return f"{LOCAL_ROOT}/bronze/Files/landing/{extract}"
+    import notebookutils
+    here = f"/tmp/pds/{extract}"
+    shutil.rmtree(here, ignore_errors=True)
+    os.makedirs(here)
+    for folder in notebookutils.fs.ls(f"{lake('bronze')}/Files/landing/{extract}"):
+        if folder.isDir:
+            notebookutils.fs.cp(folder.path, f"file:{here}/{folder.name}", True)
+    return here
+
+
+def landed():
+    if LOCAL_ROOT:
+        root = f"{LOCAL_ROOT}/bronze/Files/landing"
+        return sorted(d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)))
+    import notebookutils
+    return sorted(x.name for x in notebookutils.fs.ls(f"{lake('bronze')}/Files/landing") if x.isDir)
 
 
 def write_table(df, layer, name, mode="overwrite"):
-    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode=mode,
+    write_deltalake(table_path(layer, name), df, mode=mode,
                     schema_mode="overwrite" if mode == "overwrite" else None, storage_options=storage())
 
 
 def read_table(layer, name):
     try:
-        return DeltaTable(f"{lake(layer)}/Tables/{name}", storage_options=storage()).to_pandas()
-    except Exception:
+        return DeltaTable(table_path(layer, name), storage_options=storage()).to_pandas()
+    except TableNotFoundError:
         return None
 
 # CELL ********************
 
-landing = os.path.join(files_root(), "landing")
 if not EXTRACT:
-    EXTRACT = sorted(d for d in os.listdir(landing) if os.path.isdir(os.path.join(landing, d)))[-1]
-src = os.path.join(landing, EXTRACT)
-run_id = f"{EXTRACT}-{dt.datetime.now():%H%M%S}"
+    EXTRACT = landed()[-1]
+src = extract_folder(EXTRACT)
+run_id = f"{EXTRACT}-{dt.datetime.now():%y%m%d%H%M%S}"
 print("extract", EXTRACT, "run", run_id)
 
 # what we expect in every extract; accounting is optional
