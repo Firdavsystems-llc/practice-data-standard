@@ -67,7 +67,7 @@ Everything runs inside the practice's own Microsoft tenant.
 
 ## What the report looks like
 
-The reference report on the synthetic sample, rendered in Power BI Desktop
+The reference report on the synthetic sample, rendered in Power BI
 from the Gold tables that `tools/run_local.py` builds. All names and
 numbers are invented.
 
