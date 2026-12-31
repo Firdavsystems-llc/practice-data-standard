@@ -94,6 +94,24 @@ def record(test, entity, checked, failed, metric, threshold, outcome, detail="")
 def share(failed, checked):
     return failed / checked if checked else 0.0
 
+
+def blank(s):
+    """Missing or empty text. Keys arrive as text, so an empty cell is "" and not null."""
+    return s.isna() | (s.astype(str).str.strip() == "")
+
+
+def finish():
+    """Write the results, then raise if any stop test failed."""
+    res = pd.DataFrame(results)
+    old = read_table("silver", "dq_results")
+    write_table(pd.concat([old, res], ignore_index=True) if old is not None else res, "silver", "dq_results")
+    for test, df in exceptions.items():
+        write_table(df.reset_index(drop=True).astype(str), "silver", f"dq_exceptions_{test.lower()}")
+    stops = res[res["outcome"] == "stop"]
+    print(res["outcome"].value_counts().to_dict())
+    if len(stops):
+        raise RuntimeError("Stop test(s) failed, Gold not refreshed: " + ", ".join(stops["test_id"]))
+
 # CELL ********************
 
 # D1 extract arrival
@@ -107,6 +125,8 @@ record("D1", "*", len(req), bad, bad, "all present, no repeat", "stop" if bad el
 
 # D2 row counts: source rows = loaded + excluded (D5)
 arr = stats[stats["arrived"]]
+lacking = arr[arr["missing_columns"] != ""]          # not loaded; reported under D3
+arr = arr[arr["missing_columns"] == ""]
 off = arr[arr["source_rows"] != arr["loaded_rows"] + arr["excluded_rows"]]
 record("D2", "*", int(arr["source_rows"].sum()), len(off), len(off), "exact", "stop" if len(off) else "pass",
        "; ".join(f"{r.entity}: {r.source_rows} vs {r.loaded_rows}+{r.excluded_rows}" for r in off.itertuples()))
@@ -115,14 +135,19 @@ record("D2", "*", int(arr["source_rows"].sum()), len(off), len(off), "exact", "s
 strict = int(arr["strict_type_failures"].sum())
 other = int(arr["type_failures"].sum()) - strict
 rate = share(other, int(arr["source_rows"].sum()))
-out = "stop" if strict or rate > 0.001 else "pass"
+out = "stop" if len(lacking) or strict or rate > 0.001 else "pass"
 record("D3", "*", int(arr["source_rows"].sum()), strict + other, rate, "0 strict; <=0.1% other", out,
-       f"strict={strict} other={other}")
+       "; ".join(f"{r.file} lacks {r.missing_columns}" for r in lacking.itertuples()) or f"strict={strict} other={other}")
+
+# With a file or a column missing there is nothing sound to run the other tests on.
+if missing or empty or len(lacking):
+    finish()
 
 # D4 key completeness
 enc, cl, clm = S["encounter"], S["claim_line"], S["claim"]
-miss = int(enc["patient_id"].isna().sum() + enc["service_date"].isna().sum() + (enc["patient_id"] == "").sum()
-           + cl["line_id"].isna().sum() + cl["claim_id"].isna().sum() + clm["claim_id"].isna().sum())
+miss = int(blank(enc["encounter_id"]).sum() + blank(enc["patient_id"]).sum() + enc["service_date"].isna().sum()
+           + blank(cl["line_id"]).sum() + blank(cl["claim_id"]).sum()
+           + blank(clm["claim_id"]).sum() + blank(clm["encounter_id"]).sum())
 record("D4", "encounter/claim", len(enc) + len(cl) + len(clm), miss, miss, "0", "stop" if miss else "pass")
 
 # D5 void and empty lines
@@ -270,13 +295,4 @@ else:
 
 # CELL ********************
 
-res = pd.DataFrame(results)
-old = read_table("silver", "dq_results")
-write_table(pd.concat([old, res], ignore_index=True) if old is not None else res, "silver", "dq_results")
-for test, df in exceptions.items():
-    write_table(df.reset_index(drop=True).astype(str), "silver", f"dq_exceptions_{test.lower()}")
-
-stops = res[res["outcome"] == "stop"]
-print(res["outcome"].value_counts().to_dict())
-if len(stops):
-    raise RuntimeError("Stop test(s) failed, Gold not refreshed: " + ", ".join(stops["test_id"]))
+finish()
