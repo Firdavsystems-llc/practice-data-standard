@@ -50,6 +50,10 @@ adjustments, expenses. Same hash on those means the same extract was
 loaded twice. Only runs that passed count: after a stop, the same extract
 can be fixed and run again.
 
+The files also have to be complete before they are landed at all: `nb_00`
+leaves them in the inbox until every required file is there, and the run
+stops with the list of what is missing. D1 is the check behind it.
+
 **D1 and D3.** If a required file is missing or empty, or a file lacks an
 expected column, the run stops after D3 and the later tests don't run.
 There would be nothing sound to run them on.

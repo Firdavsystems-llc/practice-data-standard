@@ -63,23 +63,26 @@ compared, and how a fix can be carried back to older deployments.
 ## A normal refresh
 
 ```
-landing files  ->  nb_01 bronze to silver  ->  nb_02 validate  ->  nb_03 build gold  ->  model (Direct Lake)
-   (pipeline)         load_stats                 dq_results           star schema
-                                                 stop = halt here
+inbox -> nb_00 land -> nb_01 bronze to silver -> nb_02 validate -> nb_03 build gold -> nb_04 refresh model
+         landing/<date>  load_stats               dq_results         star schema        report shows the load
+                                                  stop = halt here
 ```
 
-1. The vendor export lands in `lh_bronze/Files/landing/<extract date>/`.
-   How it gets there depends on the vendor: SFTP pickup by a pipeline,
-   a shared folder, or the vendor's API. Files are never edited after
-   they land.
+The pipeline `pl_refresh` runs all of it.
+
+1. The vendor export arrives in `lh_bronze/Files/inbox/`. How it gets there
+   depends on the vendor: SFTP pickup by a pipeline, a shared folder, or
+   the vendor's API. Once the set is complete, `nb_00` moves it to
+   `landing/<extract date>/`. Files are never edited after they land.
 2. `nb_01` loads the extract into Silver and records what it saw.
 3. `nb_02` runs D1-D19. Any stop failure raises, the pipeline fails, and
    Gold keeps the last good load. That is the intended behaviour, not an
    outage.
-4. `nb_03` rebuilds Gold. Direct Lake picks up the new tables; there is no
-   import refresh to schedule.
+4. `nb_03` rebuilds Gold. It refuses to run on a load that hasn't passed
+   `nb_02`, also when someone starts it by hand.
+5. `nb_04` points the model at the new Gold tables. Nothing is imported.
 
-In 1.0 each extract is a full snapshot and Silver is overwritten. For
+Each extract is a full snapshot and Silver is overwritten. For
 larger practices or daily extracts, switch Silver to an incremental merge
 on the entity keys. The tests don't change.
 

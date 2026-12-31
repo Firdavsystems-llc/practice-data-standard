@@ -58,7 +58,7 @@ workstation. Three conditions, all in writing before any file moves:
 Once the platform exists, the work moves into the tenant and the exception
 no longer applies.
 
-## What's not in the 1.0 model
+## What's not in the model yet
 
 The semantic model in `fabric/` has no RLS or OLS roles defined. Roles
 depend on the practice's audiences, which are decided in the design note.
