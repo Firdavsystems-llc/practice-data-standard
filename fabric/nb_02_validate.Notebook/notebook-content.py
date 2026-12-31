@@ -56,7 +56,7 @@ def storage():
 
 
 def write_table(df, layer, name, mode="overwrite"):
-    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode=mode, schema_mode="overwrite" if mode == "overwrite" else "merge",
+    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode=mode, schema_mode="overwrite" if mode == "overwrite" else None,
                     storage_options=storage())
 
 
@@ -103,8 +103,7 @@ def blank(s):
 def finish():
     """Write the results, then raise if any stop test failed."""
     res = pd.DataFrame(results)
-    old = read_table("silver", "dq_results")
-    write_table(pd.concat([old, res], ignore_index=True) if old is not None else res, "silver", "dq_results")
+    write_table(res, "silver", "dq_results", mode="append")
     for test, df in exceptions.items():
         write_table(df.reset_index(drop=True).astype(str), "silver", f"dq_exceptions_{test.lower()}")
     stops = res[res["outcome"] == "stop"]
