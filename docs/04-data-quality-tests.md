@@ -47,7 +47,14 @@ D16 and D17 only run where the accounting source is in scope.
 unchanged from one extract to the next. That's fine. The repeat check is on
 the transactional files: appointments, encounters, claims, lines, payments,
 adjustments, expenses. Same hash on those means the same extract was
-loaded twice.
+loaded twice. Only runs that passed count: after a stop, the same extract
+can be fixed and run again.
+
+**D1 and D3.** If a required file is missing or empty, or a file lacks an
+expected column, the run stops after D3 and the later tests don't run.
+There would be nothing sound to run them on.
+
+**D4.** An empty cell counts as missing, not only a null.
 
 **D2.** The Silver count has to be explained exactly. "Bronze 41,206, D5
 excluded 312, Silver 40,894" is a pass. Anything that doesn't add up is a

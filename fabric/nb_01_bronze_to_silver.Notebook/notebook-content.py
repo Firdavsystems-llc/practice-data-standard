@@ -61,9 +61,9 @@ def files_root():
     return f"{LOCAL_ROOT}/bronze/Files" if LOCAL_ROOT else "/lakehouse/default/Files"
 
 
-def write_table(df, layer, name):
-    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode="overwrite", schema_mode="overwrite",
-                    storage_options=storage())
+def write_table(df, layer, name, mode="overwrite"):
+    write_deltalake(f"{lake(layer)}/Tables/{name}", df, mode=mode,
+                    schema_mode="overwrite" if mode == "overwrite" else None, storage_options=storage())
 
 
 def read_table(layer, name):
@@ -99,6 +99,40 @@ OPTIONAL = {
 }
 
 # CELL ********************
+
+# Columns every file must have (docs/02). A file without one of them is not loaded and D3 stops the run.
+COLUMNS = {
+    "patient": ["patient_id", "birth_year", "sex", "race", "ethnicity", "coverage_type", "home_zip",
+                "first_seen_date", "deceased"],
+    "provider": ["provider_id", "provider_name", "role", "specialty", "is_clinician", "home_location_id",
+                 "active_from", "active_to"],
+    "location": ["location_id", "location_name", "city", "state", "zip", "service_lines"],
+    "appointment": ["appointment_id", "patient_id", "provider_id", "location_id", "appointment_type", "created_at",
+                    "scheduled_start", "status", "cancelled_at", "cancel_channel", "checked_in_at", "encounter_id"],
+    "encounter": ["encounter_id", "patient_id", "provider_id", "location_id", "service_date", "service_line",
+                  "modality", "place_of_service"],
+    "claim": ["claim_id", "encounter_id", "plan_id", "referring_provider", "diagnosis_codes", "submitted_date",
+              "status", "total_charge"],
+    "claim_line": ["line_id", "claim_id", "line_no", "service_date", "procedure_code", "modifiers", "units",
+                   "charge", "allowed_amount", "contracted_rate", "rendering_provider_id", "place_of_service"],
+    "payment": ["payment_id", "line_id", "source", "amount", "posted_date", "remit_ref"],
+    "adjustment": ["adjustment_id", "line_id", "group_code", "reason_code", "remark_codes", "amount", "posted_date",
+                   "adjustment_type"],
+    "payer": ["payer_id", "payer_name", "payer_class"],
+    "payer_plan": ["plan_id", "plan_name", "payer_id", "product_type", "contract_ref"],
+    "referral": ["referral_id", "patient_id", "referring_provider", "referring_org", "referral_date",
+                 "service_requested", "outcome"],
+    "pm_period_totals": ["period", "charges", "payments", "adjustments"],
+    "payer_contract": ["plan_id", "procedure_code", "rate_per_unit", "effective_from", "effective_to"],
+    "procedure_reference": ["procedure_code", "label", "work_rvu", "category"],
+    "dx_reference": ["dx_code", "dx_group"],
+    "gl_account": ["account", "account_name", "account_type"],
+    "vendor": ["vendor_id", "vendor_name", "category"],
+    "expense_transaction": ["transaction_id", "gl_account", "vendor_id", "class_name", "posted_date", "amount",
+                            "capital_flag", "memo"],
+    "class_service_line_map": ["class_name", "service_line", "location_id", "shared"],
+    "ledger_period_totals": ["account", "period", "amount"],
+}
 
 # Declared types per entity. Anything not listed stays text.
 DATES = {
@@ -157,8 +191,14 @@ def convert(df, entity):
     return df, fails
 
 
+# D1 repeat check: a file counts as already loaded only if the run that loaded it passed validation. After a
+# stop, the same extract can be fixed and run again.
 old_log = read_table("bronze", "load_log")
-seen_hashes = set(old_log["file_hash"]) if old_log is not None else set()
+old_dq = read_table("silver", "dq_results")
+seen_hashes = set()
+if old_log is not None and old_dq is not None:
+    stopped = old_dq.groupby("run_id")["outcome"].agg(lambda s: (s == "stop").any())
+    seen_hashes = set(old_log.loc[old_log["run_id"].isin(stopped[~stopped].index), "file_hash"])
 
 stats, log_rows, tables = [], [], {}
 for rel, entity in {**EXPECTED, **OPTIONAL}.items():
@@ -169,8 +209,17 @@ for rel, entity in {**EXPECTED, **OPTIONAL}.items():
                           type_failures=0, strict_type_failures=0, missing_columns=""))
         continue
     h = sha1(path)
-    raw = pd.read_csv(path, dtype=str, keep_default_na=False)
+    try:
+        raw = pd.read_csv(path, dtype=str, keep_default_na=False)
+    except pd.errors.EmptyDataError:                 # a zero-byte file; D1 reports it as empty
+        raw = pd.DataFrame(columns=COLUMNS[entity])
     n_src = len(raw)
+    lacking = [c for c in COLUMNS[entity] if c not in raw.columns]
+    if lacking:
+        stats.append(dict(run_id=run_id, entity=entity, file=rel, arrived=True, required=rel in EXPECTED,
+                          file_hash=h, repeat=False, source_rows=n_src, loaded_rows=0, excluded_rows=0,
+                          type_failures=0, strict_type_failures=0, missing_columns=", ".join(lacking)))
+        continue
     df, fails = convert(raw.copy(), entity)
     excluded = 0
     if entity == "claim_line":
@@ -191,18 +240,15 @@ print(pd.DataFrame(stats)[["entity", "arrived", "source_rows", "loaded_rows", "e
 # CELL ********************
 
 # Light conformance that the standard asks for at this layer.
-cl = tables["claim_line"]
-cl["modifiers"] = cl["modifiers"].fillna("")
-p = tables["patient"]
-p["sex"] = p["sex"].where(p["sex"].isin(["F", "M", "X"]), "")
-tables["payer_plan"]["payer_id"] = tables["payer_plan"]["payer_id"].fillna("")
+if "patient" in tables:
+    p = tables["patient"]
+    p["sex"] = p["sex"].where(p["sex"].isin(["F", "M", "X"]), "")
 
 for entity, df in tables.items():
     write_table(df.reset_index(drop=True), "silver", entity)
 write_table(pd.DataFrame(stats), "silver", "load_stats")
 
-log = pd.DataFrame(log_rows)
-if old_log is not None:
-    log = pd.concat([old_log, log], ignore_index=True)
-write_table(log, "bronze", "load_log")
+log = pd.DataFrame(log_rows, columns=["run_id", "extract", "file", "file_hash", "rows", "loaded_at"])
+if len(log):
+    write_table(log, "bronze", "load_log", mode="append")
 print("silver written:", len(tables), "tables")

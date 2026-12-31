@@ -1,6 +1,6 @@
 # Practice Data Platform Standard (Open Edition)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23458671.svg)](https://doi.org/10.5281/zenodo.23458671)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23458670.svg)](https://doi.org/10.5281/zenodo.23458670)
 
 A written standard, with a working reference kit, for building a data
 platform for a small independent medical practice: what the data means,
@@ -67,7 +67,7 @@ Everything runs inside the practice's own Microsoft tenant.
 
 ## What the report looks like
 
-The reference report on the synthetic sample, rendered in Power BI Desktop
+The reference report on the synthetic sample, rendered in Power BI
 from the Gold tables that `tools/run_local.py` builds. All names and
 numbers are invented.
 
@@ -97,7 +97,7 @@ yet, full reload rather than incremental). The report is for reference.
 
 ## Citing
 
-See `CITATION.cff`, or cite the archived release: Erkinov, F. (2026). *Practice Data Platform Standard, Open Edition* (v1.0.0). Firdavsystems LLC. https://doi.org/10.5281/zenodo.23458671
+See `CITATION.cff`, or cite the archived release: Erkinov, F. (2026). *Practice Data Platform Standard, Open Edition* (v1.0.1). Firdavsystems LLC. https://doi.org/10.5281/zenodo.23458670
 
 ## License
 

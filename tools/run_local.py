@@ -2,7 +2,7 @@
 
     pip install -r tools/requirements.txt
     python tools/run_local.py                 # uses synthetic-data/sample, writes to ./_local
-    python tools/run_local.py --keep          # don't wipe ./_local first
+    python tools/run_local.py --keep          # don't wipe ./_local first (to rerun after a stop)
 
 The notebooks are the same files Fabric runs. When PDS_LOCAL_ROOT is set they read and write Delta tables
 under that folder instead of OneLake. Nothing leaves your machine.

@@ -39,12 +39,17 @@ Read `02`, `03` and `04` before Phase 2. They're the contract.
 1. Fabric capacity in the practice's subscription. Start with a trial or
    the smallest SKU.
 2. Three workspaces: `<Practice> - Dev`, `<Practice> - Test`, `<Practice> - Prod`.
-3. In Dev, three lakehouses named exactly `lh_bronze`, `lh_silver`,
-   `lh_gold`. The notebooks expect those names.
+3. Dev needs three lakehouses named exactly `lh_bronze`, `lh_silver`,
+   `lh_gold`. The notebooks expect those names. They are in `fabric/`, so
+   the sync in step 4 creates them. If you create them by hand instead,
+   clear the *Lakehouse schemas* box, which is ticked by default: the
+   notebooks write to `Tables/<name>`, not `Tables/dbo/<name>`.
 4. Create a repository the practice owns (Azure DevOps or GitHub, their
    account). Copy `fabric/` from here into it. Connect the Dev workspace to
    it with Fabric Git integration and sync. The notebooks, model and report
-   appear as items.
+   appear as items. Open `nb_01` and attach `lh_bronze` as its default
+   lakehouse. The sync doesn't do this for you, and `nb_01` fails without
+   it: the landing folder is read from there.
 5. Deployment pipeline: Dev to Test to Prod.
 
 ## 3. Entity map
@@ -76,6 +81,10 @@ the tests.
    first time. That's normal; it's what Phase 5 is for.
 4. Fix the map, not the thresholds. If you have to loosen a threshold,
    write down why in the design note.
+5. Run the three notebooks again on the same extract. D1 only counts an
+   extract as already loaded once a run on it has passed, so a rerun after
+   a stop is fine. If `nb_02` passed and only `nb_03` failed, rerun `nb_03`
+   alone.
 
 *Pipeline:* 1.0 doesn't include a pipeline definition. Make a Data
 Pipeline with three Notebook activities in sequence, on success, plus

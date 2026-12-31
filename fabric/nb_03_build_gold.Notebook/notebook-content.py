@@ -138,7 +138,7 @@ pt = S["patient"].copy()
 pt["age"] = ASOF.year - pt["birth_year"]
 pt.loc[(pt["age"] < 0) | (pt["age"] > 120), "age"] = pd.NA            # D14: out of range -> empty
 pt["age_band"] = pd.cut(pt["age"].astype("float"), [-1, 17, 44, 64, 74, 200],
-                        labels=["0-17", "18-44", "45-64", "65-74", "75+"]).astype(str).replace("nan", "Unknown")
+                        labels=["0-17", "18-44", "45-64", "65-74", "75+"]).astype(object).fillna("Unknown")
 pt["race_group"] = pt["race"].fillna("").replace("", "Not recorded")
 ref = S["referral"]
 first_ref = ref[ref["outcome"] == "seen"].sort_values("referral_date").drop_duplicates("patient_id")

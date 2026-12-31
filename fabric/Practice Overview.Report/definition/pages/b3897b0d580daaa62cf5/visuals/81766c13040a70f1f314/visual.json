@@ -48,7 +48,7 @@
               },
               "queryRef": "_Measures.Denial Write-offs",
               "nativeQueryRef": "Denial Write-offs",
-              "displayName": "Revenue at risk"
+              "displayName": "Denial write-offs"
             }
           ]
         },
@@ -179,7 +179,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Visits vs. denial rate (bubble size = revenue at risk)'"
+                  "Value": "'Visits vs. denial rate (bubble size = denial write-offs)'"
                 }
               }
             }
