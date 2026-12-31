@@ -44,25 +44,47 @@ same things the same way, so their baselines can be compared.
 | `tools/run_local.py` | runs the notebooks on your machine against the sample |
 | `tools/install_in_fabric.ipynb` | installs the kit in a Fabric workspace |
 
-## Try it
+## Install in Microsoft Fabric
+
+You need an empty workspace on a Fabric capacity (a trial is enough) and
+the Admin or Member role in it.
+
+1. Download [`install_in_fabric.ipynb`](https://github.com/Firdavsystems-llc/practice-data-standard/releases/latest/download/install_in_fabric.ipynb).
+2. In the workspace: **Import > Notebook > From this computer**.
+3. Open the notebook. To see the kit working on the invented practice, set
+   `LOAD_SAMPLE = True` at the top. Leave it `False` for real data.
+4. **Run all.** It creates the lakehouses, notebooks, pipeline, model and
+   report.
+5. Run the pipeline `pl_refresh`, then open the report `Practice Overview`.
+
+About ten minutes, most of it waiting. There are no IDs or connections to
+fill in.
+
+**With your own files:** put them in `lh_bronze/Files/inbox`, named as in
+`synthetic-data/sample`, and run `pl_refresh`. Nothing moves until the set
+is complete. If a test fails, the run stops and says why.
+
+**To upgrade** an existing install, set `VERSION` in the notebook to the new
+release and run it again. Your data stays; changes you made to the kit's own
+notebooks, pipeline, model and report are overwritten.
+
+Dev, Test and Prod workspaces, version history, mapping a vendor's export and
+going live are in the [implementer guide](docs/08-implementer-guide.md).
+
+## Try it on your own machine
+
+No Fabric needed, only Python:
 
 ```
+git clone https://github.com/Firdavsystems-llc/practice-data-standard
+cd practice-data-standard
 pip install -r tools/requirements.txt
 python tools/run_local.py
 ```
 
 About ten seconds. It loads the sample into a local Bronze / Silver / Gold
 (Delta tables under `_local/`), runs the nineteen tests and builds the
-star schema the model reads.
-
-To run it in Microsoft Fabric, report included:
-
-1. Import `tools/install_in_fabric.ipynb` into an empty workspace.
-2. Set `LOAD_SAMPLE = True` at the top and run all.
-3. Run the pipeline `pl_refresh`, then open the report `Practice Overview`.
-
-About ten minutes, most of it waiting. The details are in
-`docs/08-implementer-guide.md`, step 2.
+star schema the model reads. The report needs Fabric.
 
 ## How it fits together
 
