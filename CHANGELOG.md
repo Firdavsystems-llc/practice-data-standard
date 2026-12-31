@@ -6,6 +6,8 @@ The kit now runs from delivered files to the refreshed report in one go. No
 definition, threshold or measure changed, and the Gold tables built from
 the sample are the same as in 1.0.1.
 
+- `tools/install_in_fabric.ipynb`: installs everything in a workspace, without
+  a Git connection. Run it again to upgrade.
 - `pl_refresh`: a pipeline that runs everything in order and stops at the
   first failure.
 - `nb_00_land`: files are dropped in an inbox and moved to landing once the
@@ -18,7 +20,7 @@ the sample are the same as in 1.0.1.
 - The accounting tests no longer run on old books when an extract comes
   without them.
 
-From 1.0: copy the new `fabric/` over the old one, sync, run `nb_setup` once.
+From 1.0: run `tools/install_in_fabric.ipynb` in the workspace.
 
 ## 1.0.1 - 2026-12-31
 

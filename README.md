@@ -42,6 +42,7 @@ same things the same way, so their baselines can be compared.
 | `synthetic-data/` | seeded generator and a 12-month sample (PM export, accounting, flattened 837P/835) |
 | `fabric/` | a pipeline and its notebooks, three lakehouses, a Direct Lake semantic model (TMDL) and a reference report (PBIR) |
 | `tools/run_local.py` | runs the notebooks on your machine against the sample |
+| `tools/install_in_fabric.ipynb` | installs the kit in a Fabric workspace |
 
 ## Try it
 
@@ -54,10 +55,14 @@ About ten seconds. It loads the sample into a local Bronze / Silver / Gold
 (Delta tables under `_local/`), runs the nineteen tests and builds the
 star schema the model reads.
 
-To run it in Microsoft Fabric, report included: copy `fabric/` into a
-repository of your own, connect an empty workspace to it, run `nb_setup`
-with `LOAD_SAMPLE = True`, then run the pipeline `pl_refresh`. The details
-are in `docs/08-implementer-guide.md`, step 2.
+To run it in Microsoft Fabric, report included:
+
+1. Import `tools/install_in_fabric.ipynb` into an empty workspace.
+2. Set `LOAD_SAMPLE = True` at the top and run all.
+3. Run the pipeline `pl_refresh`, then open the report `Practice Overview`.
+
+About ten minutes, most of it waiting. The details are in
+`docs/08-implementer-guide.md`, step 2.
 
 ## How it fits together
 
