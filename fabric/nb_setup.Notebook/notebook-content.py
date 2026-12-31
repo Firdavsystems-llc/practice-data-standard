@@ -13,8 +13,8 @@
 
 # # Setup
 # 
-# Run once in each workspace, after the items have arrived from Git or from a deployment pipeline. Safe to run
-# again.
+# Run in each workspace after the items have arrived, and after every later deployment or Git sync that includes
+# the model: those leave it connected to the workspace it came from. Safe to run again.
 # 
 # 1. Creates the inbox in `lh_bronze`.
 # 2. Connects the semantic model to `lh_gold` in this workspace.
