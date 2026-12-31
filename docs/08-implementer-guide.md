@@ -39,25 +39,29 @@ Read `02`, `03` and `04` before Phase 2. They're the contract.
 1. Fabric capacity in the practice's subscription. Start with a trial or
    the smallest SKU.
 2. Three workspaces: `<Practice> - Dev`, `<Practice> - Test`, `<Practice> - Prod`.
-3. Create a repository the practice owns (Azure DevOps or GitHub, their
-   account). Copy `fabric/` from here into it. For GitHub, Fabric asks for
-   a fine-grained personal access token with *Contents: read and write* on
-   that one repository.
-4. Connect the empty Dev workspace to the repository (Workspace settings >
-   Git integration, folder `fabric`) and sync. Everything arrives as items:
-   three lakehouses, the notebooks, the pipeline, the model and the report.
-5. Open `nb_setup` and run it. It creates the inbox and connects the model
-   to `lh_gold` in this workspace. Then commit the model change to the
-   repository, or the next sync undoes it.
-6. Deployment pipeline: Dev to Test to Prod. Run `nb_setup` once in each
+3. Import `tools/install_in_fabric.ipynb` into the empty Dev workspace
+   (Import > Notebook > From this computer) and run all of it. It creates
+   three lakehouses, the notebooks, the pipeline, the model and the report,
+   and runs `nb_setup`, which makes the inbox and connects the model to
+   `lh_gold`.
+4. Connect Dev to a repository the practice owns (Azure DevOps or GitHub,
+   their account; Workspace settings > Git integration) and commit. That is
+   the version history. If GitHub is greyed out, a Fabric administrator has
+   to allow it for the tenant first.
+5. Deployment pipeline: Dev to Test to Prod. Run `nb_setup` once in each
    workspace after the first deployment.
+
+*Without internet access from Fabric*, step 3 can't download the kit. Copy
+`fabric/` into the repository instead, connect the empty workspace to it,
+sync, and run `nb_setup`. Commit the model change it makes, or the next
+sync undoes it.
 
 There is nothing to type in and nothing to attach. The notebooks find the
 workspace they run in and the three lakehouses by name, so don't rename
 those.
 
-**Try it before there is any real data.** In `nb_setup` set
-`LOAD_SAMPLE = True` and run it, then run `pl_refresh`. After a few minutes
+**Try it before there is any real data.** Set `LOAD_SAMPLE = True` at the
+top of the install notebook, run it, then run `pl_refresh`. After a few minutes
 the report shows the invented practice. Delete the workspace afterwards, or
 empty the lakehouses, before real files go in.
 
