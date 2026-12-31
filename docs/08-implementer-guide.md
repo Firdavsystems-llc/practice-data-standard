@@ -48,8 +48,11 @@ Read `02`, `03` and `04` before Phase 2. They're the contract.
    their account; Workspace settings > Git integration) and commit. That is
    the version history. If GitHub is greyed out, a Fabric administrator has
    to allow it for the tenant first.
-5. Deployment pipeline: Dev to Test to Prod. Run `nb_setup` once in each
-   workspace after the first deployment.
+5. Deployment pipeline: Dev to Test to Prod. Run `nb_setup` in the target
+   workspace after **every** deployment that includes the model. A
+   deployment leaves the model connected to the workspace it came from, so
+   until then the Prod report shows Dev data. (`pl_refresh` corrects it
+   too, but only with the next load.)
 
 *Without internet access from Fabric*, step 3 can't download the kit. Copy
 `fabric/` into the repository instead, connect the empty workspace to it,
@@ -145,6 +148,8 @@ with the administrator doing them, not you.
 
 ## Known gaps in 1.1
 
+- The Git steps in step 2 have not been tested with this version. The install
+  notebook and the deployment pipeline have.
 - No connection to a source system. Files have to reach the inbox (step 4).
 - No alert when a run fails. Add an e-mail or Teams activity to
   `pl_refresh`; it needs a connection of the practice's own.
